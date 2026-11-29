@@ -2,7 +2,8 @@
  * Cloud step of the hybrid pipeline: Gemini through Firebase AI Logic.
  * It only ever receives text that has already been sanitized on this device.
  */
-import { CLOUD_MODEL, getCloudModel, isFirebaseConfigured } from '../firebase';
+import { CLOUD_MODEL, isFirebaseConfigured } from '../firebase';
+import { getCloudModel } from '../lib/firebaseAI';
 
 export interface CloudResult { text: string; model: string; cloudMs: number; sentBytes: number }
 
@@ -25,6 +26,9 @@ function friendly(e: unknown): Error {
   if (err?.name === 'AbortError') return err as Error;
   const status = err?.customErrorData?.status;
   const msg = err?.message ?? 'Unknown error';
+  if (/app check/i.test(msg)) {
+    return new Error('Firebase rejected the App Check token. Register your debug token in the Firebase console (App Check, Manage debug tokens), set VITE_FIREBASE_APPCHECK_DEBUG_TOKEN in .env, and restart the dev server.');
+  }
   if (status === 403 || /api key not valid|permission|api-not-enabled|has not been used|blocked/i.test(msg)) {
     return new Error('Firebase rejected the request. Check the web API key, that the Firebase AI Logic API is enabled for this project, and any App Check enforcement.');
   }
@@ -39,7 +43,7 @@ function friendly(e: unknown): Error {
 
 /** Streams a Gemini answer for SANITIZED text via the Firebase AI Logic SDK. */
 export async function streamCloud(p: {
-  sanitizedInput: string; taskInstruction?: string; placeholders?: string[]; signal?: AbortSignal; onChunk?: (accumulated: string) => void;
+  sanitizedInput: string; taskInstruction?: string; placeholders?: string[]; signal?: AbortSignal; onChunk?: (accumulated: string) => void; onSend?: (bytes: number) => void;
 }): Promise<CloudResult> {
   if (!isFirebaseConfigured()) {
     throw new Error('Firebase is not configured yet. Add your project\'s web config to .env (see .env.example) so Firebase AI Logic can reach Gemini. The offline modes still work.');
@@ -49,7 +53,8 @@ export async function streamCloud(p: {
   const t0 = performance.now();
   let text = '';
   try {
-    const model = await getCloudModel(system);
+    const model = getCloudModel(system);
+    p.onSend?.(bytes(system) + bytes(prompt)); // report what is leaving as it leaves
     const result = await model.generateContentStream(prompt, { signal: p.signal });
     for await (const chunk of result.stream) {
       text += chunk.text();

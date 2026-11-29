@@ -4,7 +4,9 @@ import {
   KIND_LABEL, TokenVault, restoreSegments, sanitize,
   type DetectOptions, type SanitizeResult,
 } from './services/tokenizer';
-import { runLocalOnSanitized, streamCloud } from './services/aiService.js';
+import { runLocalOnSanitized } from './services/aiService.js';
+import { streamCloud } from './services/cloud';
+import { isFirebaseConfigured } from './firebase';
 import { detectEntitiesOnDevice, downloadOnDeviceModel, getOnDeviceStatus, type DeviceEntity, type NanoStatus } from './services/onDevice';
 
 import { extractActiveBlacklistTerms, loadSettings } from './utils/settingsStore';
@@ -86,7 +88,7 @@ export default function Workspace() {
   const [nano, setNano] = useState<NanoStatus>({ state: 'unavailable', api: null });
   const [dl, setDl] = useState<number | null>(null);
   const [scanning, setScanning] = useState(false);
-  const cloudReady = true;
+  const cloudReady = isFirebaseConfigured();
 
   const [mode, setMode] = useState<Mode>('idle');
   const [busy, setBusy] = useState(false);
@@ -227,14 +229,14 @@ export default function Workspace() {
     abort.current = ctl;
     try {
       const { r, a, all } = await prepare();
-      setStage(3); setStatus('Sanitized text is with Gemini via the CloakFlow server');
+      setStage(3); setStatus('Sanitized text is with Gemini via Firebase AI Logic');
       const res = await streamCloud({
         sanitizedInput: r.sanitized, taskInstruction: a?.sanitized ?? '', placeholders: all.map((e) => e.token),
         signal: ctl.signal, onChunk: (acc: string) => setOutRaw(acc),
         onSend: (sent: number) => setMetrics((m) => ({ ...m, sent })),
       });
       setStage(4); setStatus('Restoring values from the local vault');
-      setOutRaw(res.text); setEngine(`Gemini · ${res.model} via CloakFlow server`);
+      setOutRaw(res.text); setEngine(`Gemini · ${res.model} via Firebase AI Logic`);
       setMetrics((m) => ({ ...m, sent: res.sentBytes, cloud: res.cloudMs }));
       await new Promise((r2) => setTimeout(r2, 250));
       setStage(5); setStatus('Scan complete'); sweepOutput();
@@ -332,7 +334,7 @@ export default function Workspace() {
         </div>
         <div className={`hy-pill ${cloudReady ? 'ok' : ''}`}>
           <b>Cloud</b>
-          <span>Gemini via CloakFlow server · sanitized text only</span>
+          <span>{cloudReady ? 'Gemini via Firebase AI Logic · sanitized text only' : 'Firebase is not configured'}</span>
         </div>
       </div>
 
