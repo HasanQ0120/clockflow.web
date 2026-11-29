@@ -1,4 +1,4 @@
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { initializeAppCheck, CustomProvider } from 'firebase/app-check';
 import { getFirebaseApp } from '../firebase';
 
 const firebaseApp = getFirebaseApp();
@@ -12,7 +12,10 @@ export function initAppCheck() {
   if (!import.meta.env.DEV) return null;
   try {
     return initializeAppCheck(firebaseApp, {
-      provider: new ReCaptchaV3Provider('unused-placeholder'),
+      // No site key: with the debug global set, the SDK exchanges the debug token and never calls this provider.
+      provider: new CustomProvider({
+        getToken: () => Promise.reject(new Error('Set VITE_FIREBASE_APPCHECK_DEBUG_TOKEN in .env')),
+      }),
       isTokenAutoRefreshEnabled: true,
     });
   } catch (e) {
