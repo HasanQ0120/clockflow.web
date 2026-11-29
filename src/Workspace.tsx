@@ -70,6 +70,12 @@ export default function Workspace() {
 
   const [raw, setRaw] = useState('');
   const [ask, setAsk] = useState('');
+  const [askError, setAskError] = useState(0); // click time while the warning shows, else 0
+  useEffect(() => {
+    if (!askError) return;
+    const timer = window.setTimeout(() => setAskError(0), 3000);
+    return () => window.clearTimeout(timer);
+  }, [askError]);
   const [action, setAction] = useState<Action>('cloud');
   const [manual, setManual] = useState<string[]>([]);
   const [term, setTerm] = useState('');
@@ -257,8 +263,20 @@ export default function Workspace() {
   };
 
   const needsInstruction = action === 'cloud' && !ask.trim();
-  const run = () => { if (!raw.trim() || busy || needsInstruction) return; if (action === 'cloud') runCloud(); else runOffline(action); };
-  const loadPreset = (text: string) => { reset(); setMode('idle'); setRaw(text); setAsk(''); gsap.fromTo('.editor', { borderColor: 'rgba(0,255,136,.9)' }, { borderColor: 'rgba(255,255,255,.09)', duration: 0.8 }); };
+  const run = () => {
+    if (busy) return;
+    if (needsInstruction) {
+      setAskError(Date.now());
+      const field = document.getElementById('ws-ask');
+      field?.focus();
+      // restarts on every click, so repeat clicks flash again
+      field?.animate([{ boxShadow: '0 0 0 4px rgba(255,77,94,.55)' }, { boxShadow: '0 0 0 0 rgba(255,77,94,0)' }], { duration: 600 });
+      return;
+    }
+    if (!raw.trim()) { document.getElementById('ws-text')?.focus(); return; }
+    if (action === 'cloud') runCloud(); else runOffline(action);
+  };
+  const loadPreset = (text: string) => { reset(); setMode('idle'); setRaw(text); setAsk(''); setAskError(0); gsap.fromTo('.editor', { borderColor: 'rgba(0,255,136,.9)' }, { borderColor: 'rgba(255,255,255,.09)', duration: 0.8 }); };
   const addTerm = (s: string) => {
     const v = s.trim();
     if (v.length < 2 || manual.includes(v)) return;
@@ -383,11 +401,11 @@ export default function Workspace() {
           {action === 'cloud' && (
             <>
               <label className="sr" htmlFor="ws-ask">Instruction</label>
-              <input id="ws-ask" className="ask" value={ask} onChange={(e) => { touch(); setAsk(e.target.value); }} placeholder="What do you want done?" />
+              <input id="ws-ask" className={!!askError && needsInstruction ? 'ask invalid' : 'ask'} aria-invalid={!!askError && needsInstruction} aria-describedby={!!askError && needsInstruction ? 'ws-need' : undefined} value={ask} onChange={(e) => { touch(); setAskError(0); setAsk(e.target.value); }} placeholder="What do you want done?" />
             </>
           )}
-          {needsInstruction && !!raw.trim() && <p className="need" id="ws-need" role="status">Type what you want done to run Cloud AI.</p>}
-          <button className="btn btn-run" onClick={run} disabled={busy || !raw.trim() || needsInstruction} aria-describedby={needsInstruction ? 'ws-need' : undefined}>{busy ? 'Working…' : cur.run}</button>
+          {!!askError && needsInstruction && <p className="need" id="ws-need" role="alert">Add an instruction first</p>}
+          <button className="btn btn-run" onClick={run}>{busy ? 'Working…' : cur.run}</button>
         </section>
 
         <div className="conduit" aria-hidden="true"><i /></div>

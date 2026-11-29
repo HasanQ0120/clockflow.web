@@ -166,7 +166,8 @@ button.chip:hover{border-color:rgba(0,255,136,.55);background:rgba(0,255,136,.07
 .vault-row{display:grid;grid-template-columns:118px minmax(0,1fr);gap:2px 10px;align-items:center;padding:9px 16px;border-top:1px solid rgba(255,255,255,.04);font-size:14px}.vault-row:first-child{border-top:0}
 .vault-val{min-width:0;overflow-wrap:anywhere;color:var(--ink)}
 .vault-kind{grid-column:2;font-size:12px;color:var(--dim)}
-.need{font-size:13px;color:var(--g);margin:0}
+.need{font-size:13px;color:#ff4d5e;margin:0}
+.ask.invalid,.ask.invalid:focus{border-color:#ff4d5e}
 .scan-wait{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:500;color:var(--mut)}
 .scan-wait i{width:13px;height:13px;border-radius:50%;border:2px solid rgba(0,255,136,.25);border-top-color:var(--g);animation:spin .8s linear infinite}
 .out-body strong{font-weight:700;color:var(--ink)}
